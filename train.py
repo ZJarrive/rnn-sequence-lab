@@ -21,11 +21,11 @@ class SequenceRNN(nn.Module):
         return (logits, hidden) if return_hidden else logits
 
 
-def dataset(count, seed):
+def dataset(count, seed, length=9):
     generator = torch.Generator().manual_seed(seed)
     phase = torch.randint(0, 3, (count, 1), generator=generator)
     direction = 2 * torch.randint(0, 2, (count, 1), generator=generator) - 1
-    sequence = (phase + direction * torch.arange(9).unsqueeze(0)) % 3
+    sequence = (phase + direction * torch.arange(length).unsqueeze(0)) % 3
     return TensorDataset(sequence[:, :-1], sequence[:, 1:])
 
 
@@ -39,7 +39,7 @@ def main():
     torch.manual_seed(42)
     torch.set_num_threads(2)
     model = SequenceRNN()
-    train, test = dataset(900, 1), dataset(180, 2)
+    train, test = dataset(900, 1, length=9), dataset(180, 2, length=13)
     loader = DataLoader(train, batch_size=48, shuffle=True, generator=torch.Generator().manual_seed(42))
     optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
     criterion = nn.CrossEntropyLoss()
@@ -70,6 +70,7 @@ def main():
                              "probabilities": output[0].softmax(-1).tolist()})
     results = {"model": "Elman RNN", "dataset": "synthetic cyclic sequences", "seed": 42,
                "train_samples": len(train), "test_samples": len(test),
+               "train_steps": train.tensors[0].size(1), "test_steps": test.tensors[0].size(1),
                "parameters": sum(p.numel() for p in model.parameters()), "loss": losses,
                "accuracy": accuracy, "examples": examples}
     args.output.write_text(json.dumps(results, indent=2), encoding="utf-8")
@@ -78,4 +79,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
