@@ -1,4 +1,5 @@
 """Train an Elman-style recurrent network to predict cyclic sequences."""
+
 import argparse
 import json
 from pathlib import Path
@@ -29,18 +30,28 @@ def dataset(count, seed, length=9):
     return TensorDataset(sequence[:, :-1], sequence[:, 1:])
 
 
-def main():
+def next_step_accuracy(logits, targets):
+    """Score only predictions made after observing at least two symbols."""
+    predictions = logits[:, 1:].argmax(-1)
+    return (predictions == targets[:, 1:]).float().mean().item()
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--epochs", type=int, default=10)
-    parser.add_argument("--output", type=Path, default=Path(__file__).with_name("results.json"))
-    args = parser.parse_args()
+    parser.add_argument(
+        "--output", type=Path, default=Path(__file__).with_name("results.json")
+    )
+    args = parser.parse_args(argv)
     if args.epochs < 1:
         parser.error("epochs must be positive")
     torch.manual_seed(42)
     torch.set_num_threads(2)
     model = SequenceRNN()
     train, test = dataset(900, 1, length=9), dataset(180, 2, length=13)
-    loader = DataLoader(train, batch_size=48, shuffle=True, generator=torch.Generator().manual_seed(42))
+    loader = DataLoader(
+        train, batch_size=48, shuffle=True, generator=torch.Generator().manual_seed(42)
+    )
     optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
     criterion = nn.CrossEntropyLoss()
     losses = []
@@ -57,27 +68,39 @@ def main():
             optimizer.step()
             total += loss.item() * len(tokens)
         losses.append(round(total / len(train), 6))
-        print(f"Epoch {epoch+1}: loss={losses[-1]:.4f}", flush=True)
+        print(f"Epoch {epoch + 1}: loss={losses[-1]:.4f}", flush=True)
     model.eval()
     with torch.no_grad():
         logits = model(test.tensors[0])
-        accuracy = (logits[:, 1:].argmax(-1) == test.tensors[1][:, 1:]).float().mean().item()
+        accuracy = next_step_accuracy(logits, test.tensors[1])
         examples = []
-        for tokens, targets in list(zip(*test.tensors))[:10]:
+        for tokens, targets in zip(*test[:10]):
             output, hidden = model(tokens.unsqueeze(0), return_hidden=True)
-            examples.append({"tokens": tokens.tolist(), "target": targets.tolist(),
-                             "prediction": output[0].argmax(-1).tolist(), "hidden": hidden[0].tolist(),
-                             "probabilities": output[0].softmax(-1).tolist()})
-    results = {"model": "Elman RNN", "dataset": "synthetic cyclic sequences", "seed": 42,
-               "train_samples": len(train), "test_samples": len(test),
-               "train_steps": train.tensors[0].size(1), "test_steps": test.tensors[0].size(1),
-               "parameters": sum(p.numel() for p in model.parameters()), "loss": losses,
-               "accuracy": accuracy, "examples": examples}
+            examples.append(
+                {
+                    "tokens": tokens.tolist(),
+                    "target": targets.tolist(),
+                    "prediction": output[0].argmax(-1).tolist(),
+                    "hidden": hidden[0].tolist(),
+                    "probabilities": output[0].softmax(-1).tolist(),
+                }
+            )
+    results = {
+        "model": "Elman RNN",
+        "dataset": "synthetic cyclic sequences",
+        "seed": 42,
+        "train_samples": len(train),
+        "test_samples": len(test),
+        "train_steps": train.tensors[0].size(1),
+        "test_steps": test.tensors[0].size(1),
+        "parameters": sum(p.numel() for p in model.parameters()),
+        "loss": losses,
+        "accuracy": accuracy,
+        "examples": examples,
+    }
     args.output.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"Test accuracy after first step: {accuracy:.2%}")
 
 
 if __name__ == "__main__":
     main()
-
-

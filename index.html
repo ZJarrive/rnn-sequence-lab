@@ -1,2 +1,83 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RNN 序列预测实验室</title><link rel="stylesheet" href="styles.css"><style>:root{--accent:#248479}</style><script type="module" src="app.js"></script></head><body><header><div class="brand"><span>●</span>RNN 序列预测实验室</div><a href="https://www.sciencedirect.com/science/article/pii/036402139090002E" target="_blank" rel="noopener noreferrer">阅读原论文 ↗</a></header><main><section class="hero"><p class="tagline">RNN / 循环神经网络</p><h1>RNN 序列预测实验室</h1><p>观察简单循环网络的隐状态如何积累前文信息并预测下一步符号。</p></section><section class="architecture"><h2>模型结构</h2><div class="flow"><span>序列单热编码</span><b>→</b><span>tanh 循环单元</span><b>→</b><span>隐状态传递</span><b>→</b><span>线性分类</span><b>→</b><span>下一符号概率</span></div><p class="note">生成随机起点和方向的三符号循环序列，预测下一符号。训练输入 8 个时间步，测试输入 12 个时间步，检查网络在更长序列上的表现。第一个符号无法唯一确定方向，准确率从第二个时间步统计。</p></section><div id="loading" role="status" class="note">正在读取训练结果…</div><div id="results" hidden><section class="metrics"><article><span>训练样本</span><strong id="train"></strong></article><article><span>测试样本</span><strong id="test"></strong></article><article><span>可训练参数</span><strong id="parameters"></strong></article><article><span>测试准确率</span><strong id="accuracy"></strong></article></section><div class="grid"><section class="panel"><h2>测试样本可视化</h2><div class="controls"><label for="sample">样本</label><select id="sample"></select><label id="head-label" hidden for="head">注意力头</label><select id="head" hidden></select></div><div id="example" class="example"></div></section><section class="panel"><h2>训练损失</h2><div id="loss" class="loss-chart" aria-label="训练损失柱状图"></div><p class="legend" id="loss-label"></p><p class="note">训练由仓库中的 PyTorch 代码生成。随机种子、样本数与实际评估保存在 results.json。</p></section></div></div><p class="note">本项目用 nn.RNN 实现 Elman 风格的 tanh 循环网络，时间步间共享权重，分类头预测下一符号。训练包含反向传播和梯度裁剪。 该实验使用合成数据展示模型原理。</p></main></body></html>
-
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>RNN 序列预测实验室</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      :root {
+        --accent: #248479;
+      }
+    </style>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span>●</span>RNN 序列预测实验室</div>
+      <a
+        href="https://www.sciencedirect.com/science/article/pii/036402139090002E"
+        target="_blank"
+        rel="noopener noreferrer"
+        >阅读原论文 ↗</a
+      >
+    </header>
+    <main>
+      <section class="hero">
+        <p class="tagline">RNN / 循环神经网络</p>
+        <h1>RNN 序列预测实验室</h1>
+        <p>观察简单循环网络的隐状态如何积累前文信息并预测下一步符号。</p>
+      </section>
+      <section class="architecture">
+        <h2>模型结构</h2>
+        <div class="flow">
+          <span>序列单热编码</span><b>→</b><span>tanh 循环单元</span><b>→</b
+          ><span>隐状态传递</span><b>→</b><span>线性分类</span><b>→</b
+          ><span>下一符号概率</span>
+        </div>
+        <p class="note">
+          生成随机起点和方向的三符号循环序列，预测下一符号。训练输入 8
+          个时间步，测试输入 12
+          个时间步，检查网络在更长序列上的表现。第一个符号无法唯一确定方向，准确率从第二个时间步统计。
+        </p>
+      </section>
+      <div id="loading" role="status" class="note">正在读取训练结果…</div>
+      <div id="results" hidden>
+        <section class="metrics">
+          <article><span>训练样本</span><strong id="train"></strong></article>
+          <article><span>测试样本</span><strong id="test"></strong></article>
+          <article>
+            <span>可训练参数</span><strong id="parameters"></strong>
+          </article>
+          <article>
+            <span>测试准确率（第 2 步起）</span><strong id="accuracy"></strong>
+          </article>
+        </section>
+        <div class="grid">
+          <section class="panel">
+            <h2>测试样本可视化</h2>
+            <div class="controls">
+              <label for="sample">样本</label
+              ><select id="sample"></select>
+            </div>
+            <div id="example" class="example"></div>
+          </section>
+          <section class="panel">
+            <h2>训练损失</h2>
+            <div id="loss" class="loss-chart" aria-label="训练损失柱状图"></div>
+            <p class="legend" id="loss-label"></p>
+            <p class="note">
+              训练由仓库中的 PyTorch 代码生成。随机种子、样本数与实际评估保存在
+              results.json。
+            </p>
+          </section>
+        </div>
+      </div>
+      <p class="note">
+        本项目用 nn.RNN 实现 Elman 风格的 tanh
+        循环网络，时间步间共享权重，分类头预测下一符号。训练包含反向传播和梯度裁剪。
+        该实验使用合成数据展示模型原理。
+      </p>
+    </main>
+  </body>
+</html>
