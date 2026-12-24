@@ -10,9 +10,11 @@ Train a small recurrent model to predict the next symbol and inspect how it foll
 
 ## 从一个样本开始 / Explore a sample
 
-选择一个以 0 开头的样本。观察第二位数字是 1 还是 2，判断它沿哪个方向循环。对照每个时间步的隐状态行和预测，再查看最后一步的三类概率。
+1. 在「观察时间步」选第 1 步。切换「起点 0」的正向和反向模式，查看三个符号的概率。两条序列的真实下一步不同，模型此时都只看到 0，因此预测相同。
+2. 选第 2 步，再切换方向。正向序列以 0 → 1 开头，反向序列以 0 → 2 开头。对比高亮的隐状态行和下一符号概率，观察模型如何利用第二个输入。
+3. 选第 12 步。训练时模型只处理过 8 步输入，此时还能预测正确吗？
 
-Choose a sequence beginning with 0 and check whether the next symbol is 1 or 2. Compare the hidden-state rows with the predictions and inspect the final probability distribution.
+Choose step 1 and switch between the two patterns starting at 0. The model sees the same prefix and produces identical probabilities even though the correct next symbols differ. At step 2, compare the highlighted hidden states for 0 → 1 and 0 → 2. Then inspect step 12, beyond the eight training steps.
 
 ## 本地运行 / Run locally
 
@@ -40,6 +42,18 @@ python train.py --epochs 2 --output experiment.json
 
 Run `python train.py` to replace `results.json` using the default epoch count, then refresh the page. Initialization and shuffling use seed 42. Training and evaluation data use seeds 1 and 2 respectively. Floating-point values may vary by environment.
 
+### 浏览器测试 / Browser checks
+
+使用 Node.js 24 和 Python 3 运行以下命令。Playwright 会启动临时服务器，逐一对照 6 种模式、12 个时间步的预测、概率和隐状态。训练和浏览演示均无需 Node.js。
+
+Use Node.js 24 and Python 3 for these checks. Playwright starts a temporary server and compares the displayed values for all 72 combinations against `results.json`. Node.js is optional for training and viewing the demo.
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
 ## 模型与结果 / Model and results
 
 起点从 0、1、2 中随机选取，步长固定为 +1 或 −1，结果对 3 取模。每个输入数字使用三维独热编码。16 维 tanh 循环单元传递隐状态，线性层预测下一个数字，训练时使用梯度裁剪。输入序列训练时为 8 步，测试时为 12 步。
@@ -60,9 +74,9 @@ Each `hidden` array has 12 rows and 16 columns. A single symbol leaves both dire
 
 ### 适用范围 / Scope
 
-三个起点和两个方向只产生六种循环模式。测试衡量同一规则下的长度外推，不能据此推断任意序列或自然语言上的表现。
+三个起点和两个方向只产生六种循环模式。页面从测试集中为每种模式选取一条样本，准确率仍按全部 180 条序列计算。测试衡量同一规则下的长度外推，不能据此推断任意序列或自然语言上的表现。
 
-Three starts and two directions yield only six patterns. The score measures extrapolation to longer sequences under this fixed rule. It does not establish general sequence or language modeling performance.
+Three starts and two directions yield only six patterns. The demo displays one test sequence per pattern. Accuracy uses all 180 test sequences. The score measures extrapolation to longer sequences under this fixed rule. It does not establish general sequence or language modeling performance.
 
 ## 论文参考 / Reference
 

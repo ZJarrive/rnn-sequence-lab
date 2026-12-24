@@ -36,6 +36,17 @@ def next_step_accuracy(logits, targets):
     return (predictions == targets[:, 1:]).float().mean().item()
 
 
+def representative_examples(data):
+    """Choose one observed sequence per start and direction, paired by start."""
+    patterns = {}
+    for tokens, targets in data:
+        start, second = tokens[:2].tolist()
+        # Modulo 3, +1 sorts before -1 (equivalent to +2).
+        key = (start, (second - start) % 3)
+        patterns.setdefault(key, (tokens, targets))
+    return [patterns[key] for key in sorted(patterns)]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--epochs", type=int, default=10)
@@ -74,7 +85,7 @@ def main(argv=None):
         logits = model(test.tensors[0])
         accuracy = next_step_accuracy(logits, test.tensors[1])
         examples = []
-        for tokens, targets in zip(*test[:10]):
+        for tokens, targets in representative_examples(test):
             output, hidden = model(tokens.unsqueeze(0), return_hidden=True)
             examples.append(
                 {

@@ -8,9 +8,9 @@ Include reproduction steps, Python and PyTorch versions or browser and viewport 
 
 ## 适合尝试的改进 / Where to start
 
-可以添加不同序列长度下的误差曲线，或展示单个时间步的符号分布。修改预测逻辑时，用两个相同前缀、不同后缀的序列检查前缀预测是否一致，注明计分从哪一步开始。
+可以添加不同序列长度下的误差曲线，或比较不同隐状态维度下的预测。修改预测逻辑时，用两个相同前缀、不同后缀的序列检查前缀预测是否一致，注明计分从哪一步开始。
 
-Useful contributions include error curves over different sequence lengths and per-step symbol distributions. For model changes, compare identical prefixes with different suffixes and state which positions enter the metric.
+Useful contributions include error curves over different sequence lengths and comparisons across hidden-state sizes. For model changes, compare identical prefixes with different suffixes and state which positions enter the metric.
 
 ## 验证改动 / Check your change
 
@@ -23,6 +23,10 @@ python train.py --epochs 2 --output experiment.json
 测试覆盖目标错位、未来输入对前缀预测的影响、首步计分规则和隐状态尺寸，也会实际训练两轮并验证导出的数据。实验期间请使用 `--output` 指定单独文件。如需更新公开样本，请按默认参数运行 `python train.py`，并在 PR 中记录环境、修改原因和指标变化。修改图表后请按 [README](README.md) 启动演示，切换样本并检查手机窄屏显示。
 
 Tests cover target alignment, prefix causality, first-step exclusion and hidden-state dimensions. They also train for two epochs and validate the exported data. Use `--output` to keep experimental results separate. To update the published sample, run `python train.py` with defaults and describe the environment, rationale and metric changes in the pull request. For presentation changes, follow the [README](README.md) to serve the demo, switch samples and check a narrow viewport.
+
+修改演示或导出格式后，请按 [README](README.md) 运行浏览器测试，确认切换循环方向时会保留时间步。新增展示字段时，请将页面值和训练结果的对比补充到 [steps.spec.js](tests/steps.spec.js)。
+
+After changing the demo or export format, run the browser checks in the [README](README.md). Confirm that switching patterns preserves the selected step and extend [steps.spec.js](tests/steps.spec.js) to compare new fields with the exported values.
 
 ## 版本发布 / Releases
 

@@ -5,3 +5,6 @@ __pycache__/
 .env
 
 /experiment.json
+/node_modules/
+/test-results/
+/playwright-report/

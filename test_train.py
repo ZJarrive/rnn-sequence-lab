@@ -38,13 +38,26 @@ class SequenceTests(unittest.TestCase):
         logits[0, 2] = torch.tensor([0, 1, 0])
         self.assertEqual(train.next_step_accuracy(logits, targets), 0.5)
 
+    def test_representatives_use_only_patterns_in_the_test_set(self):
+        tokens = torch.tensor([[2, 0, 1], [0, 2, 1], [2, 0, 1]])
+        targets = torch.tensor([[0, 1, 2], [2, 1, 0], [0, 1, 2]])
+        data = torch.utils.data.TensorDataset(tokens, targets)
+        rows = train.representative_examples(data)
+        self.assertEqual(len(rows), 2)
+        for row, original in zip(rows, [data[1], data[0]]):
+            torch.testing.assert_close(row, original)
+
     def check_report(self, report):
         self.assertTrue(0 <= report["accuracy"] <= 1)
         self.assertTrue(report["loss"])
         self.assertTrue(
             all(math.isfinite(loss) and loss >= 0 for loss in report["loss"])
         )
-        self.assertTrue(report["examples"])
+        self.assertEqual(report["test_samples"], 180)
+        self.assertEqual(
+            [example["tokens"][:2] for example in report["examples"]],
+            [[start, (start + step) % 3] for start in range(3) for step in (1, -1)],
+        )
         for example in report["examples"]:
             self.assertGreater(report["test_steps"], report["train_steps"])
             self.assertEqual(len(example["tokens"]), report["test_steps"])
@@ -59,6 +72,17 @@ class SequenceTests(unittest.TestCase):
                 probabilities.sum(-1), torch.ones_like(probabilities[..., 0])
             )
             self.assertEqual(probabilities.argmax(-1).tolist(), example["prediction"])
+
+    def test_opposite_directions_share_the_first_prediction(self):
+        examples = json.loads(
+            Path(__file__).with_name("results.json").read_text(encoding="utf-8")
+        )["examples"]
+        for forward, backward in zip(examples[::2], examples[1::2]):
+            self.assertEqual(forward["tokens"][0], backward["tokens"][0])
+            self.assertNotEqual(forward["target"][0], backward["target"][0])
+            torch.testing.assert_close(
+                forward["probabilities"][0], backward["probabilities"][0]
+            )
 
     def test_demo_data_is_consistent(self):
         path = Path(__file__).with_name("results.json")

@@ -23,13 +23,11 @@ function probabilities(names, values) {
   });
   return group;
 }
-function tokenRow(title, values, className = "") {
+function tokenRow(title, values) {
   const wrapper = node("div"),
     row = node("div", undefined, "token-row");
   wrapper.append(node("span", title, "small-label"));
-  values.forEach((value) =>
-    row.append(node("span", value, "token " + className)),
-  );
+  values.forEach((value) => row.append(node("span", value, "token")));
   wrapper.append(row);
   return wrapper;
 }
@@ -51,31 +49,29 @@ function drawLoss(values) {
     " 轮 " +
     values.at(-1).toFixed(4);
 }
-function heatmap(rows, signed = false) {
+function heatmap(rows) {
   const grid = node("div", undefined, "heatmap");
+  grid.setAttribute("role", "region");
+  grid.setAttribute("aria-label", "隐状态矩阵，可横向滚动查看各单元");
+  grid.tabIndex = 0;
   grid.style.gridTemplateColumns =
-    "repeat(" + rows[0].length + ",minmax(32px,1fr))";
-  rows.forEach((row) =>
-    row.forEach((value) => {
+    "24px repeat(" + rows[0].length + ",minmax(34px,1fr))";
+  rows.forEach((row, step) => {
+    const line = node("div", undefined, "state-row");
+    line.append(node("span", step + 1, "row-number"));
+    row.forEach((value, unit) => {
       const cell = node("span", value.toFixed(2), "cell");
       const amount = Math.min(1, Math.abs(value));
-      cell.style.background = signed
-        ? value < 0
-          ? "rgba(197,91,76," + (0.1 + amount * 0.8) + ")"
-          : "rgba(45,132,121," + (0.1 + amount * 0.8) + ")"
-        : "rgba(91,103,191," + (0.08 + amount * 0.85) + ")";
-      cell.style.color = amount > 0.65 ? "white" : "#26354e";
-      cell.title = String(value);
-      grid.append(cell);
-    }),
-  );
+      const color = value < 0 ? "172,64,49" : "24,110,100";
+      cell.style.background =
+        "rgba(" + color + "," + (0.08 + amount * 0.92) + ")";
+      cell.style.color = amount > 0.78 ? "white" : "#101728";
+      cell.title = `第 ${step + 1} 步 · 单元 ${unit + 1} · ${value}`;
+      line.append(cell);
+    });
+    grid.append(line);
+  });
   return grid;
-}
-function render() {
-  const sample = result.examples[Number($("sample").value || 0)];
-  const box = $("example");
-  box.replaceChildren();
-  renderSample(sample, box);
 }
 async function main() {
   try {
@@ -86,14 +82,23 @@ async function main() {
     $("test").textContent = result.test_samples.toLocaleString();
     $("parameters").textContent = result.parameters.toLocaleString();
     $("accuracy").textContent = (result.accuracy * 100).toFixed(1) + "%";
-    result.examples.forEach((_, index) => {
-      const option = node("option", "测试样本 " + (index + 1));
+    result.examples.forEach(({ tokens }, index) => {
+      const [start, second] = tokens;
+      const direction = (start + 1) % 3 === second ? "正向 +1" : "反向 −1";
+      const option = node("option", `起点 ${start} · ${direction}`);
       option.value = index;
       $("sample").append(option);
     });
+    for (let i = 1; i <= result.test_steps; i++) {
+      const option = node("option", `第 ${i} 步`);
+      option.value = i;
+      $("step").append(option);
+    }
+    $("step").value = "2";
     drawLoss(result.loss);
-    $("sample").addEventListener("change", render);
-    render();
+    $("sample").addEventListener("change", renderSample);
+    $("step").addEventListener("change", showStep);
+    renderSample();
     $("loading").hidden = true;
     $("results").hidden = false;
   } catch (error) {
@@ -101,21 +106,48 @@ async function main() {
     $("loading").classList.add("error");
   }
 }
-function renderSample(sample, box) {
-  box.append(
+function currentSample() {
+  return result.examples[Number($("sample").value)];
+}
+function renderSample() {
+  const sample = currentSample();
+  const details = node("div", undefined, "step-details");
+  details.setAttribute("aria-live", "polite");
+  details.id = "step-details";
+  $("example").replaceChildren(
     tokenRow("输入序列", sample.tokens),
     tokenRow("真实下一步", sample.target),
-    tokenRow(
-      "模型预测（首步仅供观察，指标从第二步开始计算）",
-      sample.prediction,
-    ),
+    tokenRow("模型预测", sample.prediction),
+    details,
     node(
       "p",
-      "隐状态矩阵（行：时间步，列：隐状态单元）。红色为负值，绿色为正值。",
+      "隐状态矩阵按时间步分行，每列代表一个隐状态单元。红色为负值，绿色为正值。",
     ),
-    heatmap(sample.hidden, true),
-    node("p", "最后一步的概率"),
-    probabilities(["符号 0", "符号 1", "符号 2"], sample.probabilities.at(-1)),
+    heatmap(sample.hidden),
+  );
+  showStep();
+}
+function showStep() {
+  const sample = currentSample();
+  const step = Number($("step").value);
+  const index = step - 1;
+  const prediction = sample.prediction[index];
+  const target = sample.target[index];
+  const scoring =
+    index === 0
+      ? "只有起点，方向未知，本步不计分"
+      : prediction === target
+        ? "预测正确"
+        : "预测有误";
+  document.querySelectorAll(".token-row, .heatmap").forEach((row) => {
+    Array.from(row.children).forEach((item, i) => {
+      item.classList.toggle("selected", i === index);
+    });
+  });
+  $("step-details").replaceChildren(
+    node("strong", `第 ${step} 步 · 下一符号概率`),
+    node("p", `预测 ${prediction}，实际 ${target}。${scoring}。`),
+    probabilities(["符号 0", "符号 1", "符号 2"], sample.probabilities[index]),
   );
 }
 main();
